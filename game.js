@@ -280,25 +280,53 @@
   }
 
   // Once a day: a gift that grows with the streak.
+  // Gift size by streak day (day 7 and later = top gift). Coins grow every day,
+  // a second power-up joins on day 3, and day 7 adds a guaranteed Color Burst.
+  const giftCoins = day => 30 + 10 * Math.min(day, 7);
+  function giftLadder(day) {
+    // The track shows the 7-day week the player is in, today highlighted.
+    const start = day <= 7 ? 1 : day - 6;
+    let html = '<div class="ladder">';
+    for (let d = start; d < start + 7; d++) {
+      const cls = d < day ? 'past' : d === day ? 'today' : 'next';
+      html += '<div class="rung ' + cls + (Math.min(d, 7) === 7 ? ' top' : '') + '">' +
+        '<small>Day ' + d + '</small><b>' + (d < day ? '✓' : Math.min(d, 7) === 7 ? '🌈' : '🪙') + '</b>' +
+        '<span>' + giftCoins(d) + '</span></div>';
+    }
+    return html + '</div>';
+  }
   function openGift() {
     if (save.lastGiftDay === todayKey()) return;
     const streak = Math.max(1, liveStreak());
-    const coins = 30 + 10 * Math.min(streak, 7) + Math.floor(Math.random() * 4) * 10;
+    const coins = giftCoins(streak) + Math.floor(Math.random() * 4) * 10;
     const items = [randomBooster()];
     if (streak >= 3 || Math.random() < 0.3) items.push(randomBooster());
+    if (streak >= 7) items.push('burst');
     save.coins += coins;
     items.forEach(k => { save.boosters[k]++; });
     save.lastGiftDay = todayKey();
     persist();
     Sfx.win();
+    const wonToday = save.lastWinDay === todayKey();
     openModal(
       '<div class="chest">🎁</div><h2>Daily gift!</h2>' +
-      '<p class="sub">' + (streak > 1 ? '🔥 ' + streak + '-day streak bonus' : 'Come back tomorrow for a bigger one') + '</p>' +
+      '<p class="sub">' + (streak > 1 ? '🔥 Day ' + streak + ' of your streak' : 'Day 1. It grows every day you come back.') + '</p>' +
       '<div class="rewards">' + rewardChip('🪙 +' + coins, true, 0.1) +
       items.map((k, i) => rewardChip(BOOSTERS[k].icon + ' +1', false, 0.25 + i * 0.15)).join('') + '</div>' +
+      giftLadder(streak) +
+      '<p class="sub ladder-note">' + (wonToday
+        ? 'Streak safe for today. Tomorrow: 🪙' + giftCoins(streak + 1) + '+'
+        : 'Win any level today to keep your 🔥 streak. Tomorrow: 🪙' + giftCoins(streak + 1) + '+') + '</p>' +
       '<div class="row"><button class="btn btn-big pulse" data-act="ok">Awesome!</button></div>',
       { ok: () => { closeModal(); buildMap(); } }
     );
+  }
+  // First map visit of the day: open the gift by itself (skipped during the
+  // very first tutorial level so it doesn't cover the "Level 1" card).
+  function autoGift() {
+    if (save.lastGiftDay === todayKey() || !modal.hidden) return;
+    if (save.unlocked === 1 && !save.stars[0]) return;
+    setTimeout(() => { if (modal.hidden && $('map').classList.contains('active')) openGift(); }, 450);
   }
   $('giftBtn').addEventListener('click', () => { Sfx.tap(); openGift(); });
 
@@ -307,6 +335,7 @@
     phase = 'off'; S = null;
     show('map');
     buildMap();
+    autoGift();
   }
 
   function openLevel(i) {
@@ -332,7 +361,8 @@
     moves = LV.moves; cascade = 1;
     dying = []; particles = []; effects = []; floats = [];
     selected = null; drag = null; swapAnim = null; hint = null; idleT = 0; bonus = false; ended = false;
-    aim = null; turnRank = 0; plusUsed = 0; shownScore = 0; lastMoves = null;
+    aim = null; aimCell = null; aimPointer = null; hintT = 0;
+    turnRank = 0; plusUsed = 0; shownScore = 0; lastMoves = null;
     $('scoreNum').textContent = '0';
     show('game');
     $('levelLabel').textContent = 'Level ' + (i + 1);
@@ -412,7 +442,7 @@
     Sfx.unlock();
     const k = btn.dataset.pw;
     if (!S || ended) return;
-    if (aim === k) { aim = null; $('aimHint').hidden = true; updateTray(); Sfx.tap(); return; }
+    if (aim === k) { aim = null; aimCell = null; aimPointer = null; $('aimHint').hidden = true; updateTray(); Sfx.tap(); return; }
     if (phase !== 'idle') { nope(btn); return; }
     if ((save.boosters[k] || 0) <= 0) {
       if (save.coins < BOOSTERS[k].price) { nope(btn); showCombo('Need more 🪙', 1); return; }
@@ -422,16 +452,23 @@
       Sfx.coin();
     } else Sfx.tap();
     aim = k;
-    selected = null;
-    $('aimHint').textContent = BOOSTERS[k].icon + ' ' + BOOSTERS[k].aim;
+    selected = null; hint = null; idleT = 0;
+    aimCell = null; aimPointer = null;
+    setAimText();
     $('aimHint').hidden = false;
     updateTray(); updateHud();
   }));
+  function setAimText() {
+    if (!aim) return;
+    const b = BOOSTERS[aim];
+    $('aimHint').textContent = b.icon + ' ' + (aimPointer === null ? b.aim
+      : aimCell ? 'Let go to use it' : 'Slide back onto the board, or let go to cancel');
+  }
   function fireBooster(cell) {
     const k = aim;
     const res = Logic.useBooster(S, k, cell.r, cell.c);
     if (res) res.booster = k;
-    aim = null;
+    aim = null; aimCell = null; aimPointer = null;
     $('aimHint').hidden = true;
     if (!res) { updateTray(); return; }
     save.boosters[k]--;
@@ -472,12 +509,26 @@
     Sfx.unlock();
     if (phase !== 'idle' || ended) return;
     const cell = cellAt(e);
+    if (aim) {
+      // Aim mode: finger down shows the preview, lifting fires, sliding off cancels.
+      aimPointer = e.pointerId; aimCell = cell;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      setAimText();
+      if (cell) Sfx.tap();
+      return;
+    }
     if (!cell) { selected = null; return; }
-    if (aim) { fireBooster(cell); return; }
     drag = { start: cell, x: e.clientX, y: e.clientY, moved: false };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   });
   canvas.addEventListener('pointermove', e => {
+    if (aim && aimPointer === e.pointerId) {
+      const cell = cellAt(e);
+      if ((cell && aimCell && cell.r === aimCell.r && cell.c === aimCell.c) || (!cell && !aimCell)) return;
+      aimCell = cell; setAimText();
+      if (cell) Sfx.tap();
+      return;
+    }
     if (!drag || drag.moved) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < cs * 0.3) return;
@@ -487,7 +538,14 @@
     selected = null;
     trySwap(a, b);
   });
-  canvas.addEventListener('pointerup', () => {
+  canvas.addEventListener('pointerup', e => {
+    if (aim && aimPointer === e.pointerId) {
+      const cell = aimCell;
+      aimPointer = null; aimCell = null;
+      if (cell && phase === 'idle' && !ended) fireBooster(cell);
+      else setAimText();
+      return;
+    }
     if (!drag) return;
     if (!drag.moved) {
       const p = drag.start;
@@ -497,7 +555,7 @@
     }
     drag = null;
   });
-  canvas.addEventListener('pointercancel', () => { drag = null; });
+  canvas.addEventListener('pointercancel', () => { drag = null; aimPointer = null; aimCell = null; if (aim) setAimText(); });
 
   function trySwap(a, b) {
     if (phase !== 'idle' || ended) return;
@@ -740,6 +798,16 @@
   }
 
   let plusUsed = 0;
+  // Hint: after a short pause, point at the move that helps the goals most.
+  const HINT_AFTER = 4;
+  let hintT = 0;
+  function hintFocus() {
+    const st = Logic.goalStatus(LV, prog, S).filter(x => !x.done);
+    return {
+      colors: st.filter(x => x.goal.type === 'collect').map(x => x.goal.color),
+      ice: st.some(x => x.goal.type === 'ice')
+    };
+  }
   function update(dt) {
     time += dt;
     tickScore(dt);
@@ -764,7 +832,8 @@
       if (timer <= 0) { phase = 'busy'; const f = onTimer; onTimer = null; f(); }
     } else if (phase === 'idle') {
       idleT += dt;
-      if (idleT > 5 && !hint) hint = Logic.findMove(S);
+      if (idleT > HINT_AFTER && !hint && !aim) { hint = Logic.bestMove(S, hintFocus()); hintT = 0; }
+      if (hint) hintT += dt;
     }
   }
 
@@ -888,22 +957,75 @@
 
     ctx.save();
     ctx.beginPath(); ctx.rect(ox - cs, oy - 2, cs * (S.cols + 2), cs * (S.rows + 1)); ctx.clip();
-    const hk = hint ? [Logic.key(hint[0].r, hint[0].c), Logic.key(hint[1].r, hint[1].c)] : null;
+    const showHint = hint && phase === 'idle' && !aim && !selected && !drag;
+    // The two hint gems glow and nudge toward each other, showing which way to swipe.
+    let nudge = 0;
+    if (showHint) {
+      const cyc = (hintT % 1.4) / 1.4;
+      nudge = cyc < 0.5 ? Math.sin(cyc * 2 * Math.PI) * 0.16 : 0;
+      const a = hint[0], b = hint[1];
+      const fade = Math.min(1, hintT * 2);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.35 * Math.sin(time * 5)) * fade + ')';
+      ctx.lineWidth = 2.5; ctx.shadowColor = '#fff'; ctx.shadowBlur = 16;
+      roundRect(ctx, ox + Math.min(a.c, b.c) * cs + 3, oy + Math.min(a.r, b.r) * cs + 3,
+        (Math.abs(a.c - b.c) + 1) * cs - 6, (Math.abs(a.r - b.r) + 1) * cs - 6, cs * 0.22);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const aimSet = aimView();
     for (let r = 0; r < S.rows; r++) for (let c = 0; c < S.cols; c++) {
       const g = S.grid[r][c];
       if (!g) continue;
-      let sc = 1;
+      let sc = 1, dx = 0, dy = 0;
       if (g.pop > 0) sc = 1 + g.pop * 1.4;
-      if (hk && phase === 'idle' && hk.includes(Logic.key(r, c))) sc = 1 + 0.1 * Math.abs(Math.sin(time * 5));
+      if (showHint) {
+        const [a, b] = hint;
+        if (a.r === r && a.c === c) { dx = (b.c - a.c) * nudge; dy = (b.r - a.r) * nudge; sc = 1.06; }
+        else if (b.r === r && b.c === c) { dx = (a.c - b.c) * nudge; dy = (a.r - b.r) * nudge; sc = 1.06; }
+      }
       if (selected && selected.r === r && selected.c === c) sc = 1.08 + 0.04 * Math.sin(time * 8);
-      drawGem(g, g.x, g.y, sc, 1);
+      let alpha = 1;
+      if (aimSet) {
+        if (aimSet.has(Logic.key(r, c))) { sc = 1.08 + 0.05 * Math.sin(time * 12); dx = (Math.random() - 0.5) * 0.04; }
+        else alpha = 0.35;
+      }
+      drawGem(g, g.x + dx, g.y + dy, sc, alpha);
     }
     dying.forEach(d => {
       const k = d.t / 0.26;
       drawGem(d.g, d.x, d.y, 1 + k * 0.35, 1 - k);
     });
     ctx.restore();
+    if (aimSet) drawAim(aimSet);
     drawEffects();
+  }
+
+  // ---------- power-up aim preview ----------
+  // While a finger is down in aim mode, show exactly which gems the power-up hits.
+  let aimCell = null, aimPointer = null;
+  function aimView() {
+    if (!aim || !aimCell || phase !== 'idle') return null;
+    const t = Logic.boosterTargets(S, aim, aimCell.r, aimCell.c);
+    return t ? t.clear : null;
+  }
+  function drawAim(set) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    set.forEach(k => {
+      const [r, c] = Logic.unkey(k);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.12 + 0.06 * Math.sin(time * 10)) + ')';
+      roundRect(ctx, ox + c * cs + 2, oy + r * cs + 2, cs - 4, cs - 4, cs * 0.18); ctx.fill();
+    });
+    ctx.restore();
+    const x = ox + (aimCell.c + 0.5) * cs, y = oy + (aimCell.r + 0.5) * cs, R = cs * 0.62;
+    ctx.save();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.shadowColor = '#fff'; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([u, v]) => { ctx.moveTo(x + u * R * 0.7, y + v * R * 0.7); ctx.lineTo(x + u * R * 1.25, y + v * R * 1.25); });
+    ctx.stroke();
+    ctx.restore();
   }
 
   let last = performance.now();
@@ -921,6 +1043,7 @@
     show('map');
     buildMap();
     if (save.unlocked === 1 && !save.stars[0]) openLevel(0);
+    else autoGift();
   });
   $('soundBtn').addEventListener('click', () => {
     save.muted = !save.muted; Sfx.setMuted(save.muted); persist();

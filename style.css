@@ -180,3 +180,16 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .card .final-score { font-size: 1.4rem; font-weight: 900; margin: 6px 0 18px; }
 .card .final-score small { display: block; font-size: 0.8rem; color: var(--muted); font-weight: 700; }
 .card .best { color: var(--yellow); font-size: 0.9rem; }
+
+/* Daily gift: 7-day streak track */
+.ladder { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 0 0 8px; }
+.rung { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 5px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); color: var(--muted); }
+.rung small { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.02em; }
+.rung b { font-size: 1rem; line-height: 1.2; }
+.rung span { font-size: 0.68rem; font-weight: 900; }
+.rung.past { opacity: 0.55; }
+.rung.past b { color: var(--green); }
+.rung.today { color: var(--text); background: rgba(255, 226, 61, 0.14); box-shadow: 0 0 0 1.5px var(--yellow) inset, 0 0 14px rgba(255, 226, 61, 0.45); }
+.rung.top:not(.past) { box-shadow: 0 0 0 1px rgba(180, 92, 255, 0.7) inset; }
+.rung.today.top { box-shadow: 0 0 0 1.5px var(--yellow) inset, 0 0 14px rgba(255, 226, 61, 0.45); }
+.ladder-note { margin: 0 0 14px !important; font-size: 0.85rem; }

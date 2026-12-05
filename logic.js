@@ -332,7 +332,25 @@
       const all = fresh.concat(gems);
       cells.forEach((r, i) => place(s, r, c, all[i]));
     }
+    // Calm refills: new gems usually avoid lining up by themselves, so one swap
+    // doesn't set off a long run of automatic matches. A few lucky chains still happen.
+    spawned.forEach(g => {
+      if (s.rand() < LUCKY_REFILL) return;
+      for (let tries = 0; tries < 12 && runThrough(s, g.r, g.c, g.color); tries++) g.color = randColor(s);
+    });
     return spawned;
+  }
+  const LUCKY_REFILL = 0.12;
+  // Would colour col at (r, c) be part of a 3+ line with the gems around it?
+  function runThrough(s, r, c, col) {
+    let n = 1;
+    for (let k = c - 1; k >= 0 && mc(s.grid[r][k]) === col; k--) n++;
+    for (let k = c + 1; k < s.cols && mc(s.grid[r][k]) === col; k++) n++;
+    if (n >= 3) return true;
+    n = 1;
+    for (let k = r - 1; k >= 0 && mc(s.grid[k][c]) === col; k--) n++;
+    for (let k = r + 1; k < s.rows && mc(s.grid[k][c]) === col; k++) n++;
+    return n >= 3;
   }
 
   function nextCascade(s) {
@@ -386,6 +404,44 @@
   }
   function findMove(s) { return allMoves(s, true)[0] || null; }
 
+  // Rate a legal swap for the hint: bigger matches, specials, goal colours and
+  // ice under the match all count. focus = { colors: [goal colours], ice: bool }.
+  function rateMove(s, a, b, focus) {
+    const ga = s.grid[a.r][a.c], gb = s.grid[b.r][b.c];
+    if (ga.special === 'prism' || gb.special === 'prism') return 60;
+    if (isLineOrBomb(ga) && isLineOrBomb(gb)) return 45;
+    swapCells(s, a, b);
+    const runs = findMatches(s).filter(run => run.cells.some(([r, c]) =>
+      (r === a.r && c === a.c) || (r === b.r && c === b.c)));
+    const seen = new Map();
+    let v = 0;
+    runs.forEach(run => {
+      if (run.cells.length >= 5) v += 25; else if (run.cells.length === 4) v += 10;
+      run.cells.forEach(([r, c]) => {
+        const k = key(r, c);
+        const n = (seen.get(k) || 0) + 1;
+        seen.set(k, n);
+        if (n === 2) v += 12; // two runs cross: L/T shape makes a bomb
+        if (n > 1) return;
+        v += 1;
+        if (focus.colors.indexOf(run.color) >= 0) v += 3;
+        if (focus.ice && s.ice[r][c]) v += 4 * s.ice[r][c];
+        if (isLineOrBomb(s.grid[r][c])) v += 6; // sets off a special already on the board
+      });
+    });
+    swapCells(s, a, b);
+    return v;
+  }
+  function bestMove(s, focus) {
+    const f = focus || { colors: [], ice: false };
+    let best = null, bestV = -1;
+    allMoves(s, false).forEach(m => {
+      const v = rateMove(s, m[0], m[1], f);
+      if (v > bestV) { bestV = v; best = m; }
+    });
+    return best;
+  }
+
   function shuffle(s) {
     const cells = [], gems = [];
     for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
@@ -432,27 +488,35 @@
 
   // ---------- power-ups (no move used) ----------
   // hammer: one gem. lightning: its row + column. burst: every gem of its colour.
-  function useBooster(s, type, r, c) {
-    const g = s.grid[r][c];
+  // Cells a power-up hits directly (before chain reactions). Read-only, so the
+  // game can preview it while the player is still aiming.
+  function boosterTargets(s, type, r, c) {
+    const g = inside(s, r, c) ? s.grid[r][c] : null;
     if (!g) return null;
     const clear = new Set([key(r, c)]);
-    const effects = [];
-    if (type === 'hammer') {
-      effects.push({ type: 'smash', r, c, color: g.color });
-    } else if (type === 'lightning') {
+    const targets = [];
+    let color = g.color;
+    if (type === 'lightning') {
       for (let k = 0; k < s.cols; k++) if (inside(s, r, k) && s.grid[r][k]) clear.add(key(r, k));
       for (let k = 0; k < s.rows; k++) if (inside(s, k, c) && s.grid[k][c]) clear.add(key(k, c));
-      effects.push({ type: 'row', r, c, color: 4 }, { type: 'col', r, c, color: 4 });
     } else if (type === 'burst') {
-      const col = mc(g) >= 0 ? mc(g) : commonColor(s, new Set());
-      const targets = [];
+      color = mc(g) >= 0 ? mc(g) : commonColor(s, new Set());
       for (let rr = 0; rr < s.rows; rr++) for (let cc = 0; cc < s.cols; cc++) {
-        if (mc(s.grid[rr][cc]) === col) { clear.add(key(rr, cc)); targets.push([rr, cc]); }
+        if (mc(s.grid[rr][cc]) === color) { clear.add(key(rr, cc)); targets.push([rr, cc]); }
       }
-      effects.push({ type: 'prism', r, c, color: col, targets });
-    } else return null;
-    expand(s, clear, effects);
-    return { clear, creates: [], effects };
+    } else if (type !== 'hammer') return null;
+    return { clear, color, targets };
+  }
+
+  function useBooster(s, type, r, c) {
+    const t = boosterTargets(s, type, r, c);
+    if (!t) return null;
+    const effects = [];
+    if (type === 'hammer') effects.push({ type: 'smash', r, c, color: t.color });
+    else if (type === 'lightning') effects.push({ type: 'row', r, c, color: 4 }, { type: 'col', r, c, color: 4 });
+    else effects.push({ type: 'prism', r, c, color: t.color, targets: t.targets });
+    expand(s, t.clear, effects);
+    return { clear: t.clear, creates: [], effects };
   }
 
   // ---------- goals and score ----------
@@ -483,7 +547,7 @@
 
   const Logic = {
     rng, createState, inside, findMatches, startSwap, applyClear, collapse, nextCascade,
-    canSwap, allMoves, findMove, shuffle, bonusStep, triggerSpecial, useBooster, iceLeft, newProgress,
+    canSwap, allMoves, findMove, bestMove, rateMove, shuffle, bonusStep, triggerSpecial, useBooster, boosterTargets, iceLeft, newProgress,
     addClear, scoreFor, goalStatus, goalsDone, starsFor, swapCells, key, unkey
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logic;
