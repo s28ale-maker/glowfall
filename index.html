@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0a0816">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Glowfall">
+  <meta name="description" content="Glowfall, a glowing gem puzzle by Aluzions.">
+  <title>Glowfall</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div id="app">
+
+    <section id="splash" class="screen active">
+      <div class="splash-inner">
+        <div class="brand">ALUZIONS</div>
+        <img class="splash-gem" src="icons/icon-512.png" alt="">
+        <h1 class="logo"><span class="glow-text">GLOWFALL</span></h1>
+        <p class="tagline">Match. Chain. Glow.</p>
+        <button id="playBtn" class="btn btn-big pulse">Play</button>
+      </div>
+    </section>
+
+    <section id="map" class="screen">
+      <header class="topbar">
+        <div class="logo-small glow-text">GLOWFALL</div>
+        <div class="chips">
+          <button class="chip chip-btn gift" id="giftBtn" aria-label="Daily gift" hidden>🎁</button>
+          <span class="chip" id="streakChip" title="Daily streak">🔥 <b id="streakNum">0</b></span>
+          <span class="chip coin-chip" title="Coins">🪙 <b id="coinNum">0</b></span>
+          <span class="chip" title="Stars">★ <b id="starTotal">0</b></span>
+          <button class="chip chip-btn" id="soundBtn" aria-label="Sound on or off">🔊</button>
+        </div>
+      </header>
+      <div id="mapScroll">
+        <div id="mapInner">
+          <svg id="mapPath" aria-hidden="true"></svg>
+        </div>
+      </div>
+    </section>
+
+    <section id="game" class="screen">
+      <div class="hud-top">
+        <button class="icon-btn" id="backBtn" aria-label="Pause">‹</button>
+        <div class="hud-title"><span id="levelLabel">Level 1</span><span id="hardTag" class="mini-hard" hidden>HARD</span></div>
+        <span class="chip coin-chip">🪙 <b id="coinNumGame">0</b></span>
+      </div>
+      <header class="hud-card">
+        <div class="hud-moves" id="movesBox"><b id="movesNum">0</b><small>moves</small></div>
+        <div class="hud-mid">
+          <div class="hud-label">Goals</div>
+          <div class="hud-goals" id="goals"></div>
+        </div>
+        <div class="hud-score">
+          <div class="hud-label">Score</div>
+          <div class="score-num" id="scoreNum">0</div>
+        </div>
+        <div class="scorebar">
+          <div class="scorebar-track"><div class="scorebar-fill" id="scoreFill"></div>
+            <span class="star-mark" id="mark1">★</span><span class="star-mark" id="mark2">★</span><span class="star-mark" id="mark3">★</span></div>
+        </div>
+      </header>
+      <div id="boardWrap"><canvas id="board"></canvas>
+        <div id="combo" class="combo"></div>
+        <div id="aimHint" class="aim-hint" hidden></div>
+      </div>
+      <nav class="tray" id="tray">
+        <button class="pw" data-pw="hammer"><span class="pw-ico">🔨</span><span class="pw-badge" id="pw-hammer">0</span><span class="pw-name">Hammer</span></button>
+        <button class="pw" data-pw="lightning"><span class="pw-ico">⚡</span><span class="pw-badge" id="pw-lightning">0</span><span class="pw-name">Lightning</span></button>
+        <button class="pw" data-pw="burst"><span class="pw-ico">🌈</span><span class="pw-badge" id="pw-burst">0</span><span class="pw-name">Color Burst</span></button>
+      </nav>
+      <footer class="game-foot">an <b>Aluzions</b> game</footer>
+    </section>
+
+    <div id="modal" class="modal" hidden>
+      <div class="card" id="card"></div>
+    </div>
+  </div>
+
+  <script src="levels.js"></script>
+  <script src="logic.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
