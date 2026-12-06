@@ -3,41 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#0a0816">
+  <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Glowfall">
-  <meta name="description" content="Glowfall, a glowing gem puzzle by Aluzions.">
+  <meta name="description" content="Glowfall, a liquid-light gem puzzle by Aluzions.">
   <title>Glowfall</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preload" href="fonts/Anton-Regular.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="fonts/Outfit.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+  <!-- One icon set, one stroke weight. Used as <svg class="ic"><use href="#i-name"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.6l1.25 3.15L16.4 12l-3.15 1.25L12 16.4l-1.25-3.15L7.6 12l3.15-1.25z"/></symbol>
+      <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M13.4 8.6L4.6 17.4a1.6 1.6 0 0 0 2.3 2.3l8.8-8.8"/><path d="M11.2 6.4l3-3a1.2 1.2 0 0 1 1.7 0l4.7 4.7a1.2 1.2 0 0 1 0 1.7l-3 3z"/><path d="M14 4.5l-1.6-1.3"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.8L5.2 13.4h6.1l-1 7.8 8.5-10.8h-6.2z"/></symbol>
+      <symbol id="i-prism" viewBox="0 0 24 24"><path d="M9.5 4L16 17H3z"/><path d="M12.6 10.4l8.4-2.6M13.9 13l7.6.2M15.1 15.4l6.1 3.1"/><path d="M1.5 11.8l6.2-.9"/></symbol>
+      <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="17" height="4.2" rx="1"/><path d="M5.2 12.7V20h13.6v-7.3M12 8.5V20"/><path d="M12 8.5C10.6 5.2 7 4.6 7 6.6 7 8.3 10.2 8.5 12 8.5zM12 8.5c1.4-3.3 5-3.9 5-1.9 0 1.7-3.2 1.9-5 1.9z"/></symbol>
+      <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21.2c-3.8 0-6.4-2.6-6.4-6.1 0-3.7 2.9-5.6 3.6-9.6 2.4 1.4 3.5 3.5 3.5 5.6 1-.6 1.7-1.7 1.9-3 2.3 1.8 4 4.3 4 7 0 3.5-2.8 6.1-6.6 6.1z"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.6l-5.3 2.8 1.1-5.9-4.3-4.1 5.9-.8z"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.4h3.4L12 5.6v12.8l-4.6-3.8H4z"/><path d="M15.4 9.2a4.2 4.2 0 0 1 0 5.6M17.9 6.6a8 8 0 0 1 0 10.8"/></symbol>
+      <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.4h3.4L12 5.6v12.8l-4.6-3.8H4z"/><path d="M15.6 9.6l4.8 4.8M20.4 9.6l-4.8 4.8"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/></symbol>
+      <symbol id="i-ice" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.6 4.6L12 6.6l2.4-2M9.6 19.4l2.4-2 2.4 2M4.6 10.6l3-.5-.9-2.9M19.4 13.4l-3 .5.9 2.9M4.6 13.4l3 .5-.9 2.9M19.4 10.6l-3-.5.9-2.9"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="0.9"/></symbol>
+      <symbol id="i-tip" viewBox="0 0 24 24"><path d="M9.2 17.6h5.6M10.2 20.8h3.6"/><path d="M12 3.2a5.9 5.9 0 0 0-3.4 10.7c.6.5.9 1.2.9 2v.2h5v-.2c0-.8.3-1.5.9-2A5.9 5.9 0 0 0 12 3.2z"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.4 4.4L19 7.4"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="bg" aria-hidden="true"></div>
   <div id="app">
 
     <section id="splash" class="screen active">
       <div class="splash-inner">
-        <div class="brand">ALUZIONS</div>
-        <img class="splash-gem" src="icons/icon-512.png" alt="">
-        <h1 class="logo"><span class="glow-text">GLOWFALL</span></h1>
+        <img class="splash-eye" src="img/eye.webp" alt="" width="640" height="640">
+        <h1 class="logo">Glowfall</h1>
         <p class="tagline">Match. Chain. Glow.</p>
-        <button id="playBtn" class="btn btn-big pulse">Play</button>
+        <button id="playBtn" class="btn btn-big">Play</button>
       </div>
+      <p class="splash-foot">an Aluzions game</p>
     </section>
 
     <section id="map" class="screen">
       <header class="topbar">
-        <div class="logo-small glow-text">GLOWFALL</div>
+        <div class="logo-small">Glowfall</div>
         <div class="chips">
-          <button class="chip chip-btn gift" id="giftBtn" aria-label="Daily gift" hidden>🎁</button>
-          <span class="chip" id="streakChip" title="Daily streak">🔥 <b id="streakNum">0</b></span>
-          <span class="chip coin-chip" title="Coins">🪙 <b id="coinNum">0</b></span>
-          <span class="chip" title="Stars">★ <b id="starTotal">0</b></span>
-          <button class="chip chip-btn" id="soundBtn" aria-label="Sound on or off">🔊</button>
+          <button class="chip chip-btn gift" id="giftBtn" aria-label="Daily gift" hidden><svg class="ic"><use href="#i-gift"/></svg></button>
+          <span class="chip" id="streakChip" title="Daily streak"><svg class="ic ic-flame"><use href="#i-flame"/></svg><b id="streakNum">0</b></span>
+          <span class="chip coin-chip" title="Coins"><svg class="ic ic-coin"><use href="#i-coin"/></svg><b id="coinNum">0</b></span>
+          <span class="chip" title="Stars"><svg class="ic ic-star"><use href="#i-star"/></svg><b id="starTotal">0</b></span>
+          <button class="chip chip-btn" id="soundBtn" aria-label="Sound on or off"><svg class="ic"><use href="#i-sound"/></svg></button>
         </div>
       </header>
       <div id="mapScroll">
@@ -49,9 +72,9 @@
 
     <section id="game" class="screen">
       <div class="hud-top">
-        <button class="icon-btn" id="backBtn" aria-label="Pause">‹</button>
-        <div class="hud-title"><span id="levelLabel">Level 1</span><span id="hardTag" class="mini-hard" hidden>HARD</span></div>
-        <span class="chip coin-chip">🪙 <b id="coinNumGame">0</b></span>
+        <button class="icon-btn" id="backBtn" aria-label="Pause"><svg class="ic"><use href="#i-pause"/></svg></button>
+        <div class="hud-title"><span id="levelLabel">Level 1</span><span id="hardTag" class="mini-hard" hidden>Hard</span></div>
+        <span class="chip coin-chip"><svg class="ic ic-coin"><use href="#i-coin"/></svg><b id="coinNumGame">0</b></span>
       </div>
       <header class="hud-card">
         <div class="hud-moves" id="movesBox"><b id="movesNum">0</b><small>moves</small></div>
@@ -65,7 +88,7 @@
         </div>
         <div class="scorebar">
           <div class="scorebar-track"><div class="scorebar-fill" id="scoreFill"></div>
-            <span class="star-mark" id="mark1">★</span><span class="star-mark" id="mark2">★</span><span class="star-mark" id="mark3">★</span></div>
+            <span class="star-mark" id="mark1"><svg class="ic"><use href="#i-star"/></svg></span><span class="star-mark" id="mark2"><svg class="ic"><use href="#i-star"/></svg></span><span class="star-mark" id="mark3"><svg class="ic"><use href="#i-star"/></svg></span></div>
         </div>
       </header>
       <div id="boardWrap"><canvas id="board"></canvas>
@@ -73,11 +96,11 @@
         <div id="aimHint" class="aim-hint" hidden></div>
       </div>
       <nav class="tray" id="tray">
-        <button class="pw" data-pw="hammer"><span class="pw-ico">🔨</span><span class="pw-badge" id="pw-hammer">0</span><span class="pw-name">Hammer</span></button>
-        <button class="pw" data-pw="lightning"><span class="pw-ico">⚡</span><span class="pw-badge" id="pw-lightning">0</span><span class="pw-name">Lightning</span></button>
-        <button class="pw" data-pw="burst"><span class="pw-ico">🌈</span><span class="pw-badge" id="pw-burst">0</span><span class="pw-name">Color Burst</span></button>
+        <button class="pw" data-pw="hammer"><svg class="ic pw-ico"><use href="#i-hammer"/></svg><span class="pw-badge" id="pw-hammer">0</span><span class="pw-name">Hammer</span></button>
+        <button class="pw" data-pw="lightning"><svg class="ic pw-ico"><use href="#i-bolt"/></svg><span class="pw-badge" id="pw-lightning">0</span><span class="pw-name">Lightning</span></button>
+        <button class="pw" data-pw="burst"><svg class="ic pw-ico"><use href="#i-prism"/></svg><span class="pw-badge" id="pw-burst">0</span><span class="pw-name">Color Burst</span></button>
       </nav>
-      <footer class="game-foot">an <b>Aluzions</b> game</footer>
+      <footer class="game-foot">an Aluzions game</footer>
     </section>
 
     <div id="modal" class="modal" hidden>

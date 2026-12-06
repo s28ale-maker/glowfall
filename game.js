@@ -14,10 +14,13 @@
     unlocked: 1, stars: {}, best: {}, streak: 0, lastWinDay: null, muted: false,
     coins: 150, boosters: { hammer: 3, lightning: 2, burst: 2 }, lastGiftDay: null
   });
+  // Icons come from the SVG set in index.html (one stroke weight, no emoji).
+  const ic = (name, cls) => '<svg class="ic' + (cls ? ' ' + cls : '') + '"><use href="#i-' + name + '"/></svg>';
+  const coinIc = () => ic('coin', 'ic-coin');
   const BOOSTERS = {
-    hammer: { icon: '🔨', name: 'Hammer', price: 40, aim: 'Tap a gem to smash it' },
-    lightning: { icon: '⚡', name: 'Lightning', price: 60, aim: 'Tap a gem: its row + column go' },
-    burst: { icon: '🌈', name: 'Color Burst', price: 90, aim: 'Tap a gem to clear its whole colour' }
+    hammer: { icon: 'hammer', name: 'Hammer', price: 40, aim: 'Hold a gem to smash it' },
+    lightning: { icon: 'bolt', name: 'Lightning', price: 60, aim: 'Hold a gem: its row and column go' },
+    burst: { icon: 'prism', name: 'Color Burst', price: 90, aim: 'Hold a gem to clear its colour' }
   };
   const PLUS5_PRICE = 60;
   let save = defaults();
@@ -76,52 +79,91 @@
     poly(g, pts);
   }
 
+  // Brand art used inside the gems: the eye is the Prism gem, and a grey copy
+  // of the liquid swirl marbles every gem in its own colour.
+  const eyeImg = new Image();
+  let marbleGrey = null;
+  function artReady() { sprites = {}; for (const k in iconCache) delete iconCache[k]; }
+  eyeImg.onload = artReady;
+  eyeImg.src = 'img/eye.webp';
+  const marbleImg = new Image();
+  marbleImg.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = marbleImg.naturalWidth; c.height = marbleImg.naturalHeight;
+    const g = c.getContext('2d');
+    g.drawImage(marbleImg, 0, 0);
+    try {
+      const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const l = 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2];
+        p[i] = p[i + 1] = p[i + 2] = l;
+      }
+      g.putImageData(d, 0, 0);
+      marbleGrey = c;
+    } catch (e) { marbleGrey = null; }
+    artReady();
+  };
+  marbleImg.src = 'img/marble.webp';
+
   function makeSprite(color, special, px) {
     const cv = document.createElement('canvas');
     cv.width = cv.height = px;
     const g = cv.getContext('2d');
     g.lineJoin = 'round';
     const x = px / 2, y = px / 2, R = px * 0.39;
+    const drop = () => { g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowOffsetY = px * 0.04; g.shadowBlur = px * 0.07; };
     if (special === 'prism') {
-      g.save();
-      g.shadowColor = '#fff'; g.shadowBlur = px * 0.2;
-      g.beginPath(); g.arc(x, y, R * 0.95, 0, Math.PI * 2);
-      let fill;
-      if (g.createConicGradient) {
-        fill = g.createConicGradient(0, x, y);
-        ['#ff3d6e', '#ff9a1f', '#ffe23d', '#33f08a', '#2fb8ff', '#b45cff', '#ff3d6e'].forEach((c, i) => fill.addColorStop(i / 6, c));
-      } else {
-        fill = g.createLinearGradient(x - R, y - R, x + R, y + R);
-        COLORS.forEach((c, i) => fill.addColorStop(i / 5, c));
+      // The Aluzions eye
+      g.save(); drop();
+      g.beginPath(); g.arc(x, y, R * 1.02, 0, Math.PI * 2); g.fillStyle = '#000'; g.fill();
+      g.restore();
+      g.save(); g.beginPath(); g.arc(x, y, R * 1.02, 0, Math.PI * 2); g.clip();
+      if (eyeImg.complete && eyeImg.naturalWidth) g.drawImage(eyeImg, x - R * 1.08, y - R * 1.08, R * 2.16, R * 2.16);
+      else {
+        const f = g.createLinearGradient(x - R, y - R, x + R, y + R);
+        COLORS.forEach((c, i) => f.addColorStop(i / 5, c));
+        g.fillStyle = f; g.fillRect(0, 0, px, px);
       }
-      g.fillStyle = fill; g.fill(); g.restore();
-      const core = g.createRadialGradient(x, y, 0, x, y, R * 0.95);
-      core.addColorStop(0, 'rgba(255,255,255,0.95)'); core.addColorStop(0.35, 'rgba(255,255,255,0.35)'); core.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = core; g.beginPath(); g.arc(x, y, R * 0.95, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = px * 0.03; g.stroke();
+      g.restore();
+      g.beginPath(); g.arc(x, y, R * 1.02, 0, Math.PI * 2);
+      g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = px * 0.028; g.stroke();
       return cv;
     }
     const base = COLORS[color], shape = SHAPES[color];
-    // glow
-    g.save(); g.shadowColor = base; g.shadowBlur = px * 0.16;
-    shapePath(g, shape, x, y, R); g.fillStyle = base; g.fill(); g.restore();
-    // body
-    const grad = g.createRadialGradient(x - R * 0.35, y - R * 0.45, R * 0.05, x, y, R * 1.2);
-    grad.addColorStop(0, lighten(base, 0.65)); grad.addColorStop(0.42, base); grad.addColorStop(1, darken(base, 0.5));
-    shapePath(g, shape, x, y, R); g.fillStyle = grad; g.fill();
-    g.lineWidth = px * 0.022; g.strokeStyle = 'rgba(255,255,255,0.4)'; g.stroke();
-    // shine
-    g.save(); shapePath(g, shape, x, y, R); g.clip();
-    g.beginPath(); g.ellipse(x - R * 0.22, y - R * 0.5, R * 0.55, R * 0.26, -0.45, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(255,255,255,0.5)'; g.fill();
-    g.beginPath(); g.arc(x + R * 0.35, y + R * 0.35, R * 0.09, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(255,255,255,0.35)'; g.fill();
+    // body with a real drop shadow (no coloured halo)
+    g.save(); drop();
+    shapePath(g, shape, x, y, R); g.fillStyle = base; g.fill();
     g.restore();
+    g.save(); shapePath(g, shape, x, y, R); g.clip();
+    // liquid marbling from the brand swirl, a different part of it for each colour
+    if (marbleGrey) {
+      g.save();
+      g.globalCompositeOperation = 'overlay';
+      g.globalAlpha = 0.8;
+      g.translate(x, y); g.rotate(color * 1.05);
+      const s = R * 1.9, ox = -s * (0.45 + 0.12 * (color % 4)), oy = -s * (0.4 + 0.08 * (color % 2));
+      g.drawImage(marbleGrey, ox, oy, s * 1.5, s);
+      g.restore();
+    }
+    // form: lit from above, darker underneath
+    const form = g.createLinearGradient(0, y - R, 0, y + R);
+    form.addColorStop(0, 'rgba(255,255,255,0.22)'); form.addColorStop(0.5, 'rgba(255,255,255,0)'); form.addColorStop(1, 'rgba(0,0,0,0.38)');
+    g.fillStyle = form; g.fillRect(0, 0, px, px);
+    // one small, sharp highlight
+    g.beginPath(); g.ellipse(x - R * 0.3, y - R * 0.52, R * 0.3, R * 0.11, -0.5, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
+    g.restore();
+    // crisp edge in the gem's own darker tone
+    shapePath(g, shape, x, y, R);
+    g.lineWidth = px * 0.03; g.strokeStyle = darken(base, 0.5); g.stroke();
     if (special === 'h' || special === 'v') {
-      g.save(); shapePath(g, shape, x, y, R * 1.02); g.clip();
-      g.fillStyle = 'rgba(255,255,255,0.92)'; g.shadowColor = '#fff'; g.shadowBlur = px * 0.08;
+      g.save(); shapePath(g, shape, x, y, R * 0.98); g.clip();
       for (let k = -1; k <= 1; k++) {
-        const o = k * R * 0.44, w = px * 0.07;
+        const o = k * R * 0.44, w = px * 0.075;
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        if (special === 'h') g.fillRect(x - R * 1.1, y + o - w / 2 + px * 0.012, R * 2.2, w);
+        else g.fillRect(x + o - w / 2 + px * 0.012, y - R * 1.1, w, R * 2.2);
+        g.fillStyle = 'rgba(255,255,255,0.95)';
         if (special === 'h') g.fillRect(x - R * 1.1, y + o - w / 2, R * 2.2, w);
         else g.fillRect(x + o - w / 2, y - R * 1.1, w, R * 2.2);
       }
@@ -129,9 +171,12 @@
     }
     if (special === 'bomb') {
       g.save();
-      g.strokeStyle = '#fff'; g.lineWidth = px * 0.045; g.shadowColor = '#fff'; g.shadowBlur = px * 0.14;
-      g.beginPath(); g.arc(x, y, R * 1.12, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, R * 0.24, 0, Math.PI * 2); g.fill();
+      g.lineWidth = px * 0.075; g.strokeStyle = 'rgba(0,0,0,0.55)';
+      g.beginPath(); g.arc(x, y, R * 1.1, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = px * 0.04; g.strokeStyle = '#fff';
+      g.beginPath(); g.arc(x, y, R * 1.1, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, R * 0.22, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = px * 0.02; g.stroke();
       g.restore();
     }
     return cv;
@@ -176,7 +221,9 @@
   // ---------- screens ----------
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    document.body.dataset.screen = id;
   }
+  document.body.dataset.screen = 'splash';
   const modal = $('modal'), card = $('card');
   let modalActs = {};
   function openModal(html, acts) { card.innerHTML = html; modalActs = acts || {}; modal.hidden = false; }
@@ -190,12 +237,11 @@
   function goalChip(st, id) {
     const g = st.goal;
     let icon, num;
-    if (g.type === 'collect') { icon = '<img src="' + gemIcon(g.color) + '" alt="">'; num = Math.max(0, st.need - st.have); }
-    else if (g.type === 'ice') { icon = '<span class="gi">❄️</span>'; num = Math.max(0, st.need - st.have); }
-    else { icon = '<span class="gi">🎯</span>'; num = fmt(g.target); }
-    const shown = st.done ? '✓' : num;
-    const p = st.need ? Math.round((st.have / st.need) * 100) : 0;
-    return '<div class="goal' + (st.done ? ' done' : '') + '"' + (id ? ' id="' + id + '"' : '') + '><span class="ring" style="--p:' + p + '">' + icon + '</span><span class="gnum">' + shown + '</span></div>';
+    if (g.type === 'collect') { icon = '<img class="gi" src="' + gemIcon(g.color) + '" alt="">'; num = Math.max(0, st.need - st.have); }
+    else if (g.type === 'ice') { icon = '<span class="gi">' + ic('ice') + '</span>'; num = Math.max(0, st.need - st.have); }
+    else { icon = '<span class="gi">' + ic('target', 'ic-target') + '</span>'; num = fmt(g.target); }
+    const shown = st.done ? ic('check') : num;
+    return '<div class="goal' + (st.done ? ' done' : '') + '"' + (id ? ' id="' + id + '"' : '') + '>' + icon + '<span class="gnum">' + shown + '</span></div>';
   }
 
   // ---------- map ----------
@@ -224,14 +270,13 @@
     }
     const svg = $('mapPath');
     svg.setAttribute('viewBox', '0 0 ' + Wm + ' ' + Hm);
+    // The road ahead is a quiet dotted line; the road travelled runs with the eye's liquid colour.
     svg.innerHTML =
-      '<defs><linearGradient id="pg" x1="0" y1="1" x2="0" y2="0">' +
-      '<stop offset="0" stop-color="#2fb8ff"/><stop offset="0.5" stop-color="#b45cff"/><stop offset="1" stop-color="#ff3d8b"/></linearGradient>' +
-      '<filter id="pglow"><feGaussianBlur stdDeviation="4"/></filter></defs>' +
-      '<path d="' + d + '" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14" stroke-linecap="round"/>' +
-      '<path d="' + d + '" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round"/>' +
-      (doneUpTo > 0 ? '<path d="' + dDone + '" fill="none" stroke="url(#pg)" stroke-width="10" stroke-linecap="round" filter="url(#pglow)" opacity="0.8"/>' +
-        '<path d="' + dDone + '" fill="none" stroke="url(#pg)" stroke-width="6" stroke-linecap="round"/>' : '');
+      '<defs><pattern id="liquid" patternUnits="userSpaceOnUse" width="384" height="95">' +
+      '<image href="img/swirl-strip.webp" width="384" height="95" preserveAspectRatio="none"/></pattern></defs>' +
+      '<path d="' + d + '" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2" stroke-dasharray="1 9" stroke-linecap="round"/>' +
+      (doneUpTo > 0 ? '<path d="' + dDone + '" fill="none" stroke="#000" stroke-width="10" stroke-linecap="round"/>' +
+        '<path d="' + dDone + '" fill="none" stroke="url(#liquid)" stroke-width="6" stroke-linecap="round"/>' : '');
 
     const current = Math.min(save.unlocked, N) - 1;
     for (let i = 0; i < N; i++) {
@@ -241,8 +286,8 @@
       b.className = 'node ' + (i === current ? 'current' : state) + (LEVELS[i].tier === 'h' ? ' hard' : '');
       b.style.left = pts[i][0] + 'px';
       b.style.top = pts[i][1] + 'px';
-      b.innerHTML = (state === 'locked' ? '🔒' : i + 1) +
-        (i < save.unlocked ? '<span class="nstars">' + [0, 1, 2].map(k => '<span class="' + (k < stars ? 'on' : '') + '">★</span>').join('') + '</span>' : '');
+      b.innerHTML = (state === 'locked' ? ic('lock') : i + 1) +
+        (i < save.unlocked ? '<span class="nstars">' + [0, 1, 2].map(k => '<span class="' + (k < stars ? 'on' : '') + '">' + ic('star') + '</span>').join('') + '</span>' : '');
       b.setAttribute('aria-label', 'Level ' + (i + 1));
       b.addEventListener('click', () => {
         if (i >= save.unlocked) { Sfx.bad(); return; }
@@ -253,18 +298,18 @@
     const end = document.createElement('div');
     end.className = 'map-end';
     end.style.top = (top - 110) + 'px';
-    end.innerHTML = '✨ More levels coming soon ✨';
+    end.textContent = 'More levels coming soon';
     inner.appendChild(end);
     const foot = document.createElement('div');
     foot.className = 'map-foot';
-    foot.innerHTML = 'an <b>Aluzions</b> game';
+    foot.textContent = 'an Aluzions game';
     inner.appendChild(foot);
 
     $('streakNum').textContent = liveStreak();
     $('coinNum').textContent = fmt(save.coins);
     $('giftBtn').hidden = save.lastGiftDay === todayKey();
     $('starTotal').textContent = Object.values(save.stars).reduce((a, b) => a + b, 0);
-    $('soundBtn').textContent = save.muted ? '🔇' : '🔊';
+    $('soundBtn').innerHTML = ic(save.muted ? 'mute' : 'sound');
     requestAnimationFrame(() => { scroll.scrollTop = pts[current][1] - scroll.clientHeight * 0.6; });
   }
 
@@ -290,7 +335,7 @@
     for (let d = start; d < start + 7; d++) {
       const cls = d < day ? 'past' : d === day ? 'today' : 'next';
       html += '<div class="rung ' + cls + (Math.min(d, 7) === 7 ? ' top' : '') + '">' +
-        '<small>Day ' + d + '</small><b>' + (d < day ? '✓' : Math.min(d, 7) === 7 ? '🌈' : '🪙') + '</b>' +
+        '<small>Day ' + d + '</small>' + ic(d < day ? 'check' : Math.min(d, 7) === 7 ? 'prism' : 'coin') +
         '<span>' + giftCoins(d) + '</span></div>';
     }
     return html + '</div>';
@@ -309,15 +354,15 @@
     Sfx.win();
     const wonToday = save.lastWinDay === todayKey();
     openModal(
-      '<div class="chest">🎁</div><h2>Daily gift!</h2>' +
-      '<p class="sub">' + (streak > 1 ? '🔥 Day ' + streak + ' of your streak' : 'Day 1. It grows every day you come back.') + '</p>' +
-      '<div class="rewards">' + rewardChip('🪙 +' + coins, true, 0.1) +
-      items.map((k, i) => rewardChip(BOOSTERS[k].icon + ' +1', false, 0.25 + i * 0.15)).join('') + '</div>' +
+      '<div class="chest">' + ic('gift') + '</div><h2>Daily gift</h2>' +
+      '<p class="sub">' + (streak > 1 ? 'Day ' + streak + ' of your streak' : 'Day 1. It grows every day you come back.') + '</p>' +
+      '<div class="rewards">' + rewardChip(ic('coin') + '+' + coins, true, 0.1) +
+      items.map((k, i) => rewardChip(ic(BOOSTERS[k].icon) + '+1', false, 0.25 + i * 0.15)).join('') + '</div>' +
       giftLadder(streak) +
       '<p class="sub ladder-note">' + (wonToday
-        ? 'Streak safe for today. Tomorrow: 🪙' + giftCoins(streak + 1) + '+'
-        : 'Win any level today to keep your 🔥 streak. Tomorrow: 🪙' + giftCoins(streak + 1) + '+') + '</p>' +
-      '<div class="row"><button class="btn btn-big pulse" data-act="ok">Awesome!</button></div>',
+        ? 'Streak safe for today. Tomorrow: ' + giftCoins(streak + 1) + '+ coins.'
+        : 'Win any level today to keep your streak. Tomorrow: ' + giftCoins(streak + 1) + '+ coins.') + '</p>' +
+      '<div class="row"><button class="btn btn-big" data-act="ok">Collect</button></div>',
       { ok: () => { closeModal(); buildMap(); } }
     );
   }
@@ -342,12 +387,12 @@
     const lv = LEVELS[i];
     const st = lv.goals.map(goal => ({ goal, have: 0, need: goal.type === 'collect' ? goal.count : goal.type === 'score' ? goal.target : iceCount(lv), done: false }));
     openModal(
-      (lv.tier === 'h' ? '<div class="tag-hard">HARD LEVEL</div>' : '') +
+      (lv.tier === 'h' ? '<div class="tag-hard">Hard level</div>' : '') +
       '<h2>Level ' + (i + 1) + '</h2><p class="sub">' + lv.moves + ' moves</p>' +
       '<div class="goals-big">' + st.map(s => goalChip(s)).join('') + '</div>' +
-      (lv.tip ? '<div class="tip">💡 ' + lv.tip + '</div>' : '') +
-      '<div class="row"><button class="btn btn-big pulse" data-act="play">Play</button></div>' +
-      '<div class="row" style="margin-top:12px"><button class="btn btn-ghost" data-act="close">Back</button></div>',
+      (lv.tip ? '<div class="tip">' + ic('tip') + '<span>' + lv.tip + '</span></div>' : '') +
+      '<div class="row"><button class="btn btn-big" data-act="play">Play</button></div>' +
+      '<div class="row" style="margin-top:8px"><button class="btn btn-ghost" data-act="close">Back</button></div>',
       { play: () => { closeModal(); startLevel(i); }, close: closeModal }
     );
   }
@@ -410,9 +455,8 @@
       if (lastGoalText[i] !== undefined && lastGoalText[i] !== txt) {
         el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
       }
+      if (lastGoalText[i] !== txt) el.querySelector('.gnum').innerHTML = st.done ? ic('check') : txt;
       lastGoalText[i] = txt;
-      el.querySelector('.gnum').textContent = txt;
-      el.querySelector('.ring').style.setProperty('--p', Math.round((st.have / st.need) * 100));
       el.classList.toggle('done', st.done);
     });
   }
@@ -431,7 +475,7 @@
     BOOSTER_KEYS.forEach(k => {
       const n = save.boosters[k] || 0;
       const badge = $('pw-' + k);
-      badge.textContent = n > 0 ? n : '🪙' + BOOSTERS[k].price;
+      badge.innerHTML = n > 0 ? n : ic('coin') + BOOSTERS[k].price;
       badge.classList.toggle('buy', n <= 0);
       const btn = document.querySelector('.pw[data-pw="' + k + '"]');
       btn.classList.toggle('active', aim === k);
@@ -445,7 +489,7 @@
     if (aim === k) { aim = null; aimCell = null; aimPointer = null; $('aimHint').hidden = true; updateTray(); Sfx.tap(); return; }
     if (phase !== 'idle') { nope(btn); return; }
     if ((save.boosters[k] || 0) <= 0) {
-      if (save.coins < BOOSTERS[k].price) { nope(btn); showCombo('Need more 🪙', 1); return; }
+      if (save.coins < BOOSTERS[k].price) { nope(btn); showCombo('Need coins', 1); return; }
       save.coins -= BOOSTERS[k].price;
       save.boosters[k] = 1;
       persist();
@@ -461,7 +505,7 @@
   function setAimText() {
     if (!aim) return;
     const b = BOOSTERS[aim];
-    $('aimHint').textContent = b.icon + ' ' + (aimPointer === null ? b.aim
+    $('aimHint').innerHTML = ic(b.icon) + (aimPointer === null ? b.aim
       : aimCell ? 'Let go to use it' : 'Slide back onto the board, or let go to cancel');
   }
   function fireBooster(cell) {
@@ -720,13 +764,13 @@
     persist();
     const last = lvIdx === LEVELS.length - 1;
     openModal(
-      '<h2>Level ' + (lvIdx + 1) + '</h2><p class="sub">Complete!</p>' +
-      '<div class="big-stars"><span>★</span><span>★</span><span>★</span></div>' +
-      '<div class="final-score"><small>score</small>' + fmt(prog.score) + (newBest ? '<div class="best">New best!</div>' : '') + '</div>' +
-      '<div class="rewards">' + rewardChip('🪙 +' + coins, true, 1.3) + (gift ? rewardChip('🎁 ' + BOOSTERS[gift].icon + ' +1', false, 1.5) : '') + '</div>' +
-      (last ? '<p class="sub">You beat every level! More are coming soon.</p>' : '') +
-      '<div class="row"><button class="btn btn-big pulse" data-act="next">' + (last ? 'Map' : 'Next ▶') + '</button></div>' +
-      '<div class="row" style="margin-top:12px"><button class="btn btn-ghost" data-act="replay">Replay</button><button class="btn btn-ghost" data-act="map">Map</button></div>',
+      '<h2>Level ' + (lvIdx + 1) + '</h2><p class="sub">Complete</p>' +
+      '<div class="big-stars"><span>' + ic('star') + '</span><span>' + ic('star') + '</span><span>' + ic('star') + '</span></div>' +
+      '<div class="final-score"><small>Score</small>' + fmt(prog.score) + (newBest ? '<div class="best">New best</div>' : '') + '</div>' +
+      '<div class="rewards">' + rewardChip(ic('coin') + '+' + coins, true, 1.3) + (gift ? rewardChip(ic('gift') + ic(BOOSTERS[gift].icon) + '+1', false, 1.5) : '') + '</div>' +
+      (last ? '<p class="sub">You beat every level. More are coming soon.</p>' : '') +
+      '<div class="row"><button class="btn btn-big" data-act="next">' + (last ? 'Map' : 'Next level') + '</button></div>' +
+      '<div class="row" style="margin-top:8px"><button class="btn btn-ghost" data-act="replay">Replay</button><button class="btn btn-ghost" data-act="map">Map</button></div>',
       {
         next: () => (last ? goMap() : openLevel(lvIdx + 1)),
         replay: () => { closeModal(); startLevel(lvIdx); },
@@ -747,19 +791,19 @@
     const remaining = left.reduce((a, s) => a + (s.goal.type === 'score' ? 0 : s.need - s.have), 0);
     const near = ratio >= 0.75 || (remaining > 0 && remaining <= 4 && left.every(s => s.goal.type !== 'score'));
     const chips = left.map(s => s.goal.type === 'score'
-      ? '<div class="goal"><span class="gi">🎯</span><span class="gnum">' + fmt(s.need - s.have) + ' pts</span></div>'
+      ? '<div class="goal"><span class="gi">' + ic('target', 'ic-target') + '</span><span class="gnum">' + fmt(s.need - s.have) + ' pts</span></div>'
       : goalChip(s)).join('');
     Sfx.lose();
     // Keep going: 5 more moves for coins. Price rises each time on the same attempt.
     const price = PLUS5_PRICE * (plusUsed + 1);
     const canPay = save.coins >= price;
     openModal(
-      '<h2>' + (near ? 'So close!' : 'Out of moves') + '</h2>' +
+      '<h2>' + (near ? 'So close' : 'Out of moves') + '</h2>' +
       '<p class="sub">' + (near ? 'You were almost there. Still needed:' : 'Still needed:') + '</p>' +
       '<div class="goals-big">' + chips + '</div>' +
-      '<div class="row"><button class="btn btn-big btn-coin' + (near ? ' pulse' : '') + '" data-act="plus5"' + (canPay ? '' : ' disabled') + '>+5 moves · 🪙' + price + '</button></div>' +
-      (canPay ? '' : '<p class="sub" style="margin:8px 0 0">You have 🪙' + fmt(save.coins) + '. Win levels to earn more.</p>') +
-      '<div class="row" style="margin-top:12px"><button class="btn' + (near ? ' btn-alt' : ' pulse') + '" data-act="retry">Retry</button><button class="btn btn-ghost" data-act="map">Map</button></div>',
+      '<div class="row"><button class="btn btn-big btn-coin" data-act="plus5"' + (canPay ? '' : ' disabled') + '>+5 moves ' + ic('coin') + price + '</button></div>' +
+      (canPay ? '' : '<p class="sub" style="margin:10px 0 0">You have ' + fmt(save.coins) + ' coins. Win levels to earn more.</p>') +
+      '<div class="row" style="margin-top:10px"><button class="btn' + (near ? ' btn-alt' : '') + '" data-act="retry">Retry</button><button class="btn btn-ghost" data-act="map">Map</button></div>',
       {
         plus5: () => {
           if (save.coins < price) return;
@@ -840,15 +884,15 @@
   // ---------- drawing ----------
   function drawBoard() {
     // panel behind the cells
-    ctx.fillStyle = 'rgba(16,12,38,0.82)';
+    ctx.fillStyle = '#0c0c0f';
     for (let r = 0; r < S.rows; r++) for (let c = 0; c < S.cols; c++) {
       if (S.hole[r][c]) continue;
-      roundRect(ctx, ox + c * cs - 4, oy + r * cs - 4, cs + 8, cs + 8, cs * 0.22);
+      roundRect(ctx, ox + c * cs - 4, oy + r * cs - 4, cs + 8, cs + 8, cs * 0.2);
       ctx.fill();
     }
     for (let r = 0; r < S.rows; r++) for (let c = 0; c < S.cols; c++) {
       if (S.hole[r][c]) continue;
-      ctx.fillStyle = (r + c) % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(150,120,255,0.085)';
+      ctx.fillStyle = (r + c) % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.065)';
       roundRect(ctx, ox + c * cs + 2, oy + r * cs + 2, cs - 4, cs - 4, cs * 0.18);
       ctx.fill();
       const ice = S.ice[r][c];
@@ -876,9 +920,8 @@
     if (look === 'bomb') s *= 1 + 0.05 * Math.sin(time * 7);
     ctx.globalAlpha = alpha;
     if (look === 'prism') {
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(time * 1.6);
-      ctx.drawImage(sprite(-1, 'prism'), -s / 2, -s / 2, s, s);
-      ctx.restore();
+      const b = s * (1 + 0.04 * Math.sin(time * 3));
+      ctx.drawImage(sprite(-1, 'prism'), cx - b / 2, cy - b / 2, b, b);
     } else {
       let sxs = s, sys = s;
       if (g.land > 0) { const k = g.land / 0.14; sxs = s * (1 + 0.1 * k); sys = s * (1 - 0.1 * k); }
@@ -929,14 +972,14 @@
     floats.forEach(f => {
       const k = f.life / f.max;
       ctx.globalAlpha = Math.min(1, k * 2);
-      ctx.font = '900 ' + Math.round(cs * 0.42) + 'px ' + getComputedStyle(document.body).fontFamily;
+      ctx.font = Math.round(cs * 0.48) + 'px Anton, "Arial Narrow", sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,8,22,0.8)';
+      ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
       const x = ox + (f.x + 0.5) * cs, y = oy + (f.y + 0.5) * cs;
       ctx.strokeText(f.text, x, y);
-      ctx.fillStyle = '#fff'; ctx.shadowColor = f.color; ctx.shadowBlur = 10;
+      ctx.fillStyle = '#fff';
       ctx.fillText(f.text, x, y);
-      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1;
     });
   }
 
@@ -950,8 +993,9 @@
     // selection ring
     if (selected) {
       ctx.save();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.shadowColor = '#fff'; ctx.shadowBlur = 14;
-      roundRect(ctx, ox + selected.c * cs + 3, oy + selected.r * cs + 3, cs - 6, cs - 6, cs * 0.2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      roundRect(ctx, ox + selected.c * cs + 2, oy + selected.r * cs + 2, cs - 4, cs - 4, cs * 0.2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.restore();
     }
 
@@ -966,11 +1010,11 @@
       const a = hint[0], b = hint[1];
       const fade = Math.min(1, hintT * 2);
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.35 * Math.sin(time * 5)) * fade + ')';
-      ctx.lineWidth = 2.5; ctx.shadowColor = '#fff'; ctx.shadowBlur = 16;
-      roundRect(ctx, ox + Math.min(a.c, b.c) * cs + 3, oy + Math.min(a.r, b.r) * cs + 3,
-        (Math.abs(a.c - b.c) + 1) * cs - 6, (Math.abs(a.r - b.r) + 1) * cs - 6, cs * 0.22);
-      ctx.stroke();
+      roundRect(ctx, ox + Math.min(a.c, b.c) * cs + 2, oy + Math.min(a.r, b.r) * cs + 2,
+        (Math.abs(a.c - b.c) + 1) * cs - 4, (Math.abs(a.r - b.r) + 1) * cs - 4, cs * 0.22);
+      ctx.fillStyle = 'rgba(255,255,255,' + 0.1 * fade + ')'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.6 + 0.3 * Math.sin(time * 5)) * fade + ')';
+      ctx.lineWidth = 2.5; ctx.stroke();
       ctx.restore();
     }
     const aimSet = aimView();
@@ -1020,7 +1064,9 @@
     ctx.restore();
     const x = ox + (aimCell.c + 0.5) * cs, y = oy + (aimCell.r + 0.5) * cs, R = cs * 0.62;
     ctx.save();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.shadowColor = '#fff'; ctx.shadowBlur = 14;
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath();
     [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([u, v]) => { ctx.moveTo(x + u * R * 0.7, y + v * R * 0.7); ctx.lineTo(x + u * R * 1.25, y + v * R * 1.25); });
@@ -1047,7 +1093,7 @@
   });
   $('soundBtn').addEventListener('click', () => {
     save.muted = !save.muted; Sfx.setMuted(save.muted); persist();
-    $('soundBtn').textContent = save.muted ? '🔇' : '🔊';
+    $('soundBtn').innerHTML = ic(save.muted ? 'mute' : 'sound');
     Sfx.unlock(); Sfx.tap();
   });
   window.addEventListener('resize', () => { if ($('map').classList.contains('active')) buildMap(); });

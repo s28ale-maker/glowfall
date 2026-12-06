@@ -1,8 +1,9 @@
 /* Offline support: keeps a copy of the game on the phone. */
-const VERSION = 'glowfall-v3';
+const VERSION = 'glowfall-v4';
 const FILES = [
   './', 'index.html', 'style.css', 'levels.js', 'logic.js', 'audio.js', 'game.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'icons/icon-maskable-512.png'
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'icons/icon-maskable-512.png',
+  'img/eye.webp', 'img/marble.webp', 'img/swirl-strip.webp', 'fonts/Anton-Regular.woff', 'fonts/Outfit.woff'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
