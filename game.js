@@ -11,7 +11,7 @@
   // ---------- saved progress (this phone only) ----------
   const SAVE_KEY = 'glowfall-save-v1';
   const defaults = () => ({
-    unlocked: 1, stars: {}, best: {}, streak: 0, lastWinDay: null, muted: false,
+    unlocked: 1, stars: {}, best: {}, streak: 0, lastWinDay: null, muted: false, music: true,
     coins: 150, boosters: { hammer: 3, lightning: 2, burst: 2 }, lastGiftDay: null
   });
   // Icons come from the SVG set in index.html (one stroke weight, no emoji).
@@ -26,7 +26,10 @@
   let save = defaults();
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s) { save = Object.assign(defaults(), s); save.boosters = Object.assign(defaults().boosters, s.boosters || {}); }
+    if (s) {
+      save = Object.assign(defaults(), s); save.boosters = Object.assign(defaults().boosters, s.boosters || {});
+      if (s.music === undefined) save.music = !s.muted; // old saves: "sound off" meant everything off
+    }
   } catch (e) { /* private mode */ }
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } }
   const dayKey = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
@@ -222,6 +225,7 @@
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
     document.body.dataset.screen = id;
+    Music.setMode(id === 'game' ? 'level' : 'map');
   }
   document.body.dataset.screen = 'splash';
   const modal = $('modal'), card = $('card');
@@ -309,7 +313,7 @@
     $('coinNum').textContent = fmt(save.coins);
     $('giftBtn').hidden = save.lastGiftDay === todayKey();
     $('starTotal').textContent = Object.values(save.stars).reduce((a, b) => a + b, 0);
-    $('soundBtn').innerHTML = ic(save.muted ? 'mute' : 'sound');
+    soundIcon();
     requestAnimationFrame(() => { scroll.scrollTop = pts[current][1] - scroll.clientHeight * 0.6; });
   }
 
@@ -437,6 +441,7 @@
     lastMoves = moves;
     $('movesNum').textContent = moves;
     mb.classList.toggle('low', moves <= 5 && !bonus);
+    if (!ended) Music.setMode(bonus ? 'bonus' : moves <= 5 ? 'tense' : 'level');
     $('coinNumGame').textContent = fmt(save.coins);
     const s3 = LV.stars[2];
     $('scoreFill').style.width = Math.min(100, (prog.score / s3) * 100) + '%';
@@ -743,6 +748,7 @@
 
   function showWin() {
     ended = true; phase = 'off';
+    Music.setMode('bonus'); Music.duck(2.2);
     const wonBefore = (save.stars[lvIdx] || 0) > 0;
     const stars = Logic.starsFor(LV, prog.score);
     const best = Math.max(save.best[lvIdx] || 0, prog.score);
@@ -794,6 +800,7 @@
       ? '<div class="goal"><span class="gi">' + ic('target', 'ic-target') + '</span><span class="gnum">' + fmt(s.need - s.have) + ' pts</span></div>'
       : goalChip(s)).join('');
     Sfx.lose();
+    Music.setMode('map'); Music.duck(1.4);
     // Keep going: 5 more moves for coins. Price rises each time on the same attempt.
     const price = PLUS5_PRICE * (plusUsed + 1);
     const canPay = save.coins >= price;
@@ -827,9 +834,10 @@
     Sfx.tap();
     openModal(
       '<h2>Paused</h2><p class="sub">Leaving ends this level.</p>' +
+      soundToggles() +
       '<div class="row"><button class="btn btn-big" data-act="resume">Keep playing</button></div>' +
-      '<div class="row" style="margin-top:12px"><button class="btn btn-ghost" data-act="quit">Quit level</button></div>',
-      { resume: closeModal, quit: goMap }
+      '<div class="row" style="margin-top:8px"><button class="btn btn-ghost" data-act="quit">Quit level</button></div>',
+      Object.assign({ resume: closeModal, quit: goMap }, soundActs())
     );
   });
 
@@ -1086,15 +1094,32 @@
   // ---------- start ----------
   $('playBtn').addEventListener('click', () => {
     Sfx.unlock(); Sfx.tap();
+    Music.setEnabled(save.music);
     show('map');
     buildMap();
     if (save.unlocked === 1 && !save.stars[0]) openLevel(0);
     else autoGift();
   });
+  // ---------- sound settings: music and effects switch separately ----------
+  function soundToggles() {
+    const row = (act, icon, label, on) =>
+      '<button class="toggle" data-act="' + act + '" aria-pressed="' + on + '">' + ic(icon) +
+      '<span>' + label + '</span><i class="switch" aria-hidden="true"></i></button>';
+    return '<div class="toggles">' + row('tgMusic', 'music', 'Music', save.music) + row('tgSfx', 'sound', 'Sound effects', !save.muted) + '</div>';
+  }
+  function soundIcon() { $('soundBtn').innerHTML = ic(!save.music && save.muted ? 'mute' : 'sound'); }
+  function soundActs() {
+    const mark = (act, on) => { const b = card.querySelector('[data-act="' + act + '"]'); if (b) b.setAttribute('aria-pressed', on); };
+    return {
+      tgMusic: () => { save.music = !save.music; persist(); Music.setEnabled(save.music); mark('tgMusic', save.music); soundIcon(); },
+      tgSfx: () => { save.muted = !save.muted; Sfx.setMuted(save.muted); persist(); mark('tgSfx', !save.muted); soundIcon(); if (!save.muted) Sfx.tap(); }
+    };
+  }
   $('soundBtn').addEventListener('click', () => {
-    save.muted = !save.muted; Sfx.setMuted(save.muted); persist();
-    $('soundBtn').innerHTML = ic(save.muted ? 'mute' : 'sound');
     Sfx.unlock(); Sfx.tap();
+    openModal('<h2>Sound</h2><p class="sub">Music plays quietly under the game.</p>' + soundToggles() +
+      '<div class="row"><button class="btn btn-big" data-act="done">Done</button></div>',
+      Object.assign({ done: closeModal }, soundActs()));
   });
   window.addEventListener('resize', () => { if ($('map').classList.contains('active')) buildMap(); });
 

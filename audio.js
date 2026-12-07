@@ -48,6 +48,7 @@
 
   window.Sfx = {
     unlock,
+    context() { return ctx; },
     setMuted(m) { muted = m; },
     tap() { tone(760, 0.05, 'sine', 0.07); },
     swap() { tone(520, 0.08, 'triangle', 0.12, 0, 640); },

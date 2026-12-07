@@ -225,3 +225,14 @@ body[data-screen="game"] .bg::before { opacity: 0.07; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Sound switches (Music / Sound effects) */
+.toggles { display: flex; flex-direction: column; gap: 6px; margin: 0 0 18px; }
+.toggle { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border-radius: 12px; background: var(--surface-2); font-weight: 600; font-size: 1rem; text-align: left; }
+.toggle > .ic { width: 22px; height: 22px; color: var(--muted); }
+.toggle span { flex: 1; }
+.switch { position: relative; width: 50px; height: 30px; border-radius: 99px; background: #3a3a42; transition: background 0.2s var(--ease-out); flex: none; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); transition: transform 0.25s var(--ease-out); }
+.toggle[aria-pressed="true"] .switch { background: var(--ok); }
+.toggle[aria-pressed="true"] .switch::after { transform: translateX(20px); }
+.toggle[aria-pressed="true"] > .ic { color: var(--text); }
