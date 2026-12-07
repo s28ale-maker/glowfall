@@ -19,8 +19,8 @@
   const coinIc = () => ic('coin', 'ic-coin');
   const BOOSTERS = {
     hammer: { icon: 'hammer', name: 'Hammer', price: 40, aim: 'Hold a gem to smash it' },
-    lightning: { icon: 'bolt', name: 'Lightning', price: 60, aim: 'Hold a gem: its row and column go' },
-    burst: { icon: 'prism', name: 'Color Burst', price: 90, aim: 'Hold a gem to clear its colour' }
+    lightning: { icon: 'bolt', name: 'Lightning', price: 60, aim: 'Hold a gem to clear its row and column' },
+    burst: { icon: 'prism', name: 'Color Burst', price: 90, aim: 'Hold a gem to clear its color' }
   };
   const PLUS5_PRICE = 60;
   let save = defaults();
@@ -359,7 +359,7 @@
     const wonToday = save.lastWinDay === todayKey();
     openModal(
       '<div class="chest">' + ic('gift') + '</div><h2>Daily gift</h2>' +
-      '<p class="sub">' + (streak > 1 ? 'Day ' + streak + ' of your streak' : 'Day 1. It grows every day you come back.') + '</p>' +
+      '<p class="sub">' + (streak > 1 ? 'Day ' + streak + ' of your streak' : 'Day 1. Win a level each day to grow it.') + '</p>' +
       '<div class="rewards">' + rewardChip(ic('coin') + '+' + coins, true, 0.1) +
       items.map((k, i) => rewardChip(ic(BOOSTERS[k].icon) + '+1', false, 0.25 + i * 0.15)).join('') + '</div>' +
       giftLadder(streak) +
@@ -494,7 +494,7 @@
     if (aim === k) { aim = null; aimCell = null; aimPointer = null; $('aimHint').hidden = true; updateTray(); Sfx.tap(); return; }
     if (phase !== 'idle') { nope(btn); return; }
     if ((save.boosters[k] || 0) <= 0) {
-      if (save.coins < BOOSTERS[k].price) { nope(btn); showCombo('Need coins', 1); return; }
+      if (save.coins < BOOSTERS[k].price) { nope(btn); showCombo('Not enough coins', 1); return; }
       save.coins -= BOOSTERS[k].price;
       save.boosters[k] = 1;
       persist();
@@ -806,7 +806,7 @@
     const canPay = save.coins >= price;
     openModal(
       '<h2>' + (near ? 'So close' : 'Out of moves') + '</h2>' +
-      '<p class="sub">' + (near ? 'You were almost there. Still needed:' : 'Still needed:') + '</p>' +
+      '<p class="sub">' + 'Still needed:' + '</p>' +
       '<div class="goals-big">' + chips + '</div>' +
       '<div class="row"><button class="btn btn-big btn-coin" data-act="plus5"' + (canPay ? '' : ' disabled') + '>+5 moves ' + ic('coin') + price + '</button></div>' +
       (canPay ? '' : '<p class="sub" style="margin:10px 0 0">You have ' + fmt(save.coins) + ' coins. Win levels to earn more.</p>') +

@@ -1,7 +1,7 @@
 {
   "name": "Glowfall",
   "short_name": "Glowfall",
-  "description": "A liquid-light gem puzzle by Aluzions.",
+  "description": "A match-3 gem puzzle by Aluzions.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

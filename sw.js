@@ -1,5 +1,5 @@
 /* Offline support: keeps a copy of the game on the phone. */
-const VERSION = 'glowfall-v5';
+const VERSION = 'glowfall-v6';
 const FILES = [
   './', 'index.html', 'style.css', 'levels.js', 'logic.js', 'audio.js', 'music.js', 'game.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'icons/icon-maskable-512.png',
