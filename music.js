@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   const BPM = 88, SIX = 60 / BPM / 4; // one 16th note in seconds
-  const LEVEL = 0.09;                 // overall music volume (effects run near 0.55)
+  const LEVEL = 0.14;                 // overall music volume (effects run near 0.55)
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
   // Chords: bass root + pad voicing (MIDI notes). All diatonic to C major.
@@ -237,6 +237,6 @@
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) { clearInterval(timer); }
-    else if (running) { if (ctx.state === 'suspended') ctx.resume(); clearInterval(timer); timer = setInterval(tick, 40); }
+    else if (running) { Sfx.unlock(); clearInterval(timer); timer = setInterval(tick, 40); }
   });
 })();

@@ -3,7 +3,29 @@
   'use strict';
   let ctx = null, master = null, muted = false, noiseBuf = null;
 
+  // iPhone: Web Audio follows the ringer switch (silent = no sound) unless the page
+  // counts as "playing media". Headphones bypass the switch, which is why sound
+  // only worked with them in. Fix: declare a playback session and keep a silent
+  // looping <audio> element running so iOS treats the page as media playback.
+  let keepAlive = null;
+  function playbackSession() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try {
+      if (!keepAlive) {
+        const n = 4800, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+        const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+        w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 24000, true); v.setUint32(28, 48000, true);
+        v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+        keepAlive = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+        keepAlive.loop = true; keepAlive.setAttribute('playsinline', ''); keepAlive.volume = 0.01;
+      }
+      if (keepAlive.paused) { const p = keepAlive.play(); if (p && p.catch) p.catch(() => {}); }
+    } catch (e) {}
+  }
+
   function unlock() {
+    playbackSession();
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -15,7 +37,7 @@
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume();
   }
 
   function tone(freq, dur, type, vol, when, slideTo) {
